@@ -77,24 +77,9 @@ class MRAssignment(db.Model):
         except Exception:
             consumer_name, address, house_no, meter_no = None, None, "", None
 
-        b_status = getattr(self, 'billing_status', None)
-        if not b_status or b_status == 'PENDING':
-            if self.status == 'COMPLETED':
-                b_status = 'COMPLETED'
-            else:
-                try:
-                    from app.models.electricity_bill import ElectricityBill
-                    from app.models.bill import BillHeader
-                    from app.models.meter_reading import MeterReading
-                    has_ebill = ElectricityBill.query.filter_by(consumer_no=self.uid_no).first() is not None
-                    has_header = BillHeader.query.filter_by(consumer_no=self.uid_no).first() is not None if not has_ebill else True
-                    has_reading = MeterReading.query.filter_by(consumer_no=self.uid_no).first() is not None if not (has_ebill or has_header) else True
-                    if has_ebill or has_header or has_reading:
-                        b_status = 'COMPLETED'
-                    else:
-                        b_status = 'PENDING'
-                except Exception:
-                    b_status = 'PENDING'
+        b_status = getattr(self, 'billing_status', None) or 'PENDING'
+        if self.status == 'COMPLETED':
+            b_status = 'COMPLETED'
 
         return {
             "mapping_id": self.mapping_id,

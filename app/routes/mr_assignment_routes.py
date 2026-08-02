@@ -34,21 +34,22 @@ def _get_mr_candidates(raw_mr_id: str) -> set:
     candidates.add(norm.replace(" ", "_").upper())
 
     # Find matching Users
-    users = User.query.filter(
-        (User.username.ilike(s)) |
-        (User.email.ilike(s)) |
-        (User.id == (int(s) if s.isdigit() else -1))
-    ).all()
+    try:
+        users = User.query.filter(
+            (User.username.ilike(s)) | (User.email.ilike(s))
+        ).all()
 
-    for u in users:
-        candidates.add(str(u.id))
-        candidates.add(u.username)
-        candidates.add(u.username.lower())
-        candidates.add(u.username.upper())
-        u_norm = _normalize_mr_str(u.username)
-        candidates.add(u_norm)
-        candidates.add(u_norm.upper())
-        candidates.add(u_norm.replace(" ", "_"))
+        for u in users:
+            if u.username:
+                candidates.add(u.username)
+                candidates.add(u.username.lower())
+                candidates.add(u.username.upper())
+                u_norm = _normalize_mr_str(u.username)
+                candidates.add(u_norm)
+                candidates.add(u_norm.upper())
+                candidates.add(u_norm.replace(" ", "_"))
+    except Exception as e:
+        print(f"User query error in candidates: {e}")
 
     # Find matching MeterReaders
     readers = MeterReader.query.filter(
@@ -91,10 +92,13 @@ def _ensure_mr_and_consumer_exist(mr_id_str: str, uid_no_str: str):
     """Ensure parent rows exist in meter_reader and consumer tables."""
     mr = MeterReader.query.filter_by(mr_id=mr_id_str).first()
     if not mr:
-        user = User.query.filter(
-            (User.username.ilike(mr_id_str)) | (User.id == (int(mr_id_str) if mr_id_str.isdigit() else -1))
-        ).first()
-        name = user.username if user else mr_id_str
+        try:
+            user = User.query.filter(
+                (User.username.ilike(mr_id_str)) | (User.email.ilike(mr_id_str))
+            ).first()
+            name = user.username if user else mr_id_str
+        except Exception:
+            name = mr_id_str
         mr = MeterReader(mr_id=mr_id_str, mr_name=name)
         db.session.add(mr)
 
@@ -261,11 +265,13 @@ def get_mr_assigned_consumers(mr_id):
     ).all()
 
     # Look up user details if any
-    user = User.query.filter(
-        (User.username.ilike(str_mr_id)) | (User.id == (int(str_mr_id) if str_mr_id.isdigit() else -1))
-    ).first()
-
-    mr_name = user.username if user else str_mr_id
+    try:
+        user = User.query.filter(
+            (User.username.ilike(str_mr_id)) | (User.email.ilike(str_mr_id))
+        ).first()
+        mr_name = user.username if user else str_mr_id
+    except Exception:
+        mr_name = str_mr_id
 
     return jsonify({
         "success": True,
@@ -347,6 +353,30 @@ def delete_assignment(assignment_id):
         "message": "Assignment removed successfully"
     }), 200
 
+def _apply_hierarchy_filters(query, bill_cycle=None, agency=None, division=None, subdivision=None, group_code=None, ledger=None):
+    if bill_cycle and str(bill_cycle).strip():
+        b_str = str(bill_cycle).strip().lower()
+        query = query.filter(db.func.lower(db.cast(ConsumerMaster.bill_cycle, db.String)) == b_str)
+    if agency and str(agency).strip():
+        a_str = str(agency).strip().lower()
+        query = query.filter(db.func.lower(db.cast(ConsumerMaster.agency, db.String)) == a_str)
+    if division and str(division).strip():
+        d_str = str(division).strip().lower()
+        query = query.filter(db.func.lower(db.cast(ConsumerMaster.division, db.String)) == d_str)
+    if subdivision and str(subdivision).strip():
+        s_str = str(subdivision).strip().lower()
+        query = query.filter(db.func.lower(db.cast(ConsumerMaster.subdivision, db.String)) == s_str)
+    if group_code and str(group_code).strip():
+        g_str = str(group_code).strip().lower()
+        query = query.filter(
+            (db.func.lower(db.cast(ConsumerMaster.group_code, db.String)) == g_str) |
+            (db.func.lower(db.cast(ConsumerMaster.group_ledger, db.String)) == g_str)
+        )
+    if ledger and str(ledger).strip():
+        l_str = str(ledger).strip().lower()
+        query = query.filter(db.func.lower(db.cast(ConsumerMaster.ledger, db.String)) == l_str)
+    return query
+
 @mr_assignment_bp.route('/api/admin/hierarchy-options', methods=['GET'])
 @mr_assignment_bp.route('/api/hierarchy/options', methods=['GET'])
 @jwt_required(optional=True)
@@ -357,31 +387,24 @@ def get_hierarchy_options():
     subdivision = request.args.get('subdivision', type=str) or request.args.get('sub_division', type=str)
     group_code = request.args.get('group_code', type=str) or request.args.get('group', type=str)
 
-    query = ConsumerMaster.query
-
-    if bill_cycle:
-        query = query.filter(db.func.lower(ConsumerMaster.bill_cycle) == bill_cycle.strip().lower())
-    if agency:
-        query = query.filter(db.func.lower(ConsumerMaster.agency) == agency.strip().lower())
-    if division:
-        query = query.filter(db.func.lower(ConsumerMaster.division) == division.strip().lower())
-    if subdivision:
-        query = query.filter(db.func.lower(ConsumerMaster.subdivision) == subdivision.strip().lower())
-    if group_code:
-        query = query.filter(
-            (db.func.lower(ConsumerMaster.group_code) == group_code.strip().lower()) |
-            (db.func.lower(ConsumerMaster.group_ledger) == group_code.strip().lower())
-        )
+    query = _apply_hierarchy_filters(
+        ConsumerMaster.query,
+        bill_cycle=bill_cycle,
+        agency=agency,
+        division=division,
+        subdivision=subdivision,
+        group_code=group_code
+    )
 
     consumers = query.all()
     all_consumers = ConsumerMaster.query.all() if not (bill_cycle or agency or division or subdivision or group_code) else consumers
 
-    bill_cycles = sorted(list({c.bill_cycle for c in all_consumers if c.bill_cycle}))
-    agencies = sorted(list({getattr(c, 'agency', None) for c in consumers if getattr(c, 'agency', None)}))
-    divisions = sorted(list({getattr(c, 'division', None) for c in consumers if getattr(c, 'division', None)}))
-    subdivisions = sorted(list({getattr(c, 'subdivision', None) for c in consumers if getattr(c, 'subdivision', None)}))
-    groups = sorted(list({c.group_code for c in consumers if c.group_code}))
-    ledgers = sorted(list({c.ledger for c in consumers if c.ledger}))
+    bill_cycles = sorted(list({str(c.bill_cycle) for c in all_consumers if c.bill_cycle}))
+    agencies = sorted(list({str(getattr(c, 'agency', None)) for c in consumers if getattr(c, 'agency', None)}))
+    divisions = sorted(list({str(getattr(c, 'division', None)) for c in consumers if getattr(c, 'division', None)}))
+    subdivisions = sorted(list({str(getattr(c, 'subdivision', None)) for c in consumers if getattr(c, 'subdivision', None)}))
+    groups = sorted(list({str(c.group_code) for c in consumers if c.group_code}))
+    ledgers = sorted(list({str(c.ledger) for c in consumers if c.ledger}))
 
     if not bill_cycles:
         bill_cycles = ["C7", "C8", "C9"]
@@ -425,28 +448,21 @@ def get_consumers_by_hierarchy():
     subdivision = request.args.get('subdivision', type=str) or request.args.get('sub_division', type=str)
     group_code = request.args.get('group_code', type=str) or request.args.get('group', type=str)
     ledger = request.args.get('ledger', type=str)
-    unassigned_only = request.args.get('unassigned_only', 'false').lower() == 'true'
+    unassigned_only = str(request.args.get('unassigned_only', 'false')).lower() == 'true'
 
-    query = ConsumerMaster.query
-
-    if bill_cycle:
-        query = query.filter(db.func.lower(ConsumerMaster.bill_cycle) == bill_cycle.strip().lower())
-    if agency:
-        query = query.filter(db.func.lower(ConsumerMaster.agency) == agency.strip().lower())
-    if division:
-        query = query.filter(db.func.lower(ConsumerMaster.division) == division.strip().lower())
-    if subdivision:
-        query = query.filter(db.func.lower(ConsumerMaster.subdivision) == subdivision.strip().lower())
-    if group_code:
-        query = query.filter(
-            (db.func.lower(ConsumerMaster.group_code) == group_code.strip().lower()) |
-            (db.func.lower(ConsumerMaster.group_ledger) == group_code.strip().lower())
-        )
-    if ledger:
-        query = query.filter(db.func.lower(ConsumerMaster.ledger) == ledger.strip().lower())
+    query = _apply_hierarchy_filters(
+        ConsumerMaster.query,
+        bill_cycle=bill_cycle,
+        agency=agency,
+        division=division,
+        subdivision=subdivision,
+        group_code=group_code,
+        ledger=ledger
+    )
 
     consumers = query.all()
 
+    # Pre-fetch active assignments in a single query
     assignments = MRAssignment.query.filter_by(is_active=True).all()
     assigned_map = {a.uid_no: a for a in assignments}
 
@@ -463,7 +479,7 @@ def get_consumers_by_hierarchy():
         if is_assigned:
             assigned_count += 1
             mr_id = a.mr_id
-            mr_name = a.meter_reader.mr_name if a.meter_reader else mr_id
+            mr_name = a.meter_reader.mr_name if (hasattr(a, 'meter_reader') and a.meter_reader) else mr_id
         else:
             unassigned_count += 1
             mr_id = None
@@ -487,7 +503,8 @@ def get_consumers_by_hierarchy():
         "total": len(results),
         "unassigned_count": unassigned_count,
         "assigned_count": assigned_count,
-        "consumers": results
+        "consumers": results,
+        "data": results
     }), 200
 
 @mr_assignment_bp.route('/api/admin/assign-by-hierarchy', methods=['POST'])
@@ -510,23 +527,15 @@ def assign_by_hierarchy():
 
     str_mr_id = str(raw_mr_id).strip()
 
-    query = ConsumerMaster.query
-
-    if bill_cycle:
-        query = query.filter(db.func.lower(ConsumerMaster.bill_cycle) == str(bill_cycle).strip().lower())
-    if agency:
-        query = query.filter(db.func.lower(ConsumerMaster.agency) == str(agency).strip().lower())
-    if division:
-        query = query.filter(db.func.lower(ConsumerMaster.division) == str(division).strip().lower())
-    if subdivision:
-        query = query.filter(db.func.lower(ConsumerMaster.subdivision) == str(subdivision).strip().lower())
-    if group_code:
-        query = query.filter(
-            (db.func.lower(ConsumerMaster.group_code) == str(group_code).strip().lower()) |
-            (db.func.lower(ConsumerMaster.group_ledger) == str(group_code).strip().lower())
-        )
-    if ledger:
-        query = query.filter(db.func.lower(ConsumerMaster.ledger) == str(ledger).strip().lower())
+    query = _apply_hierarchy_filters(
+        ConsumerMaster.query,
+        bill_cycle=bill_cycle,
+        agency=agency,
+        division=division,
+        subdivision=subdivision,
+        group_code=group_code,
+        ledger=ledger
+    )
 
     if consumer_nos and isinstance(consumer_nos, list):
         query = query.filter(ConsumerMaster.uid_no.in_([str(x).strip() for x in consumer_nos]))
@@ -539,14 +548,32 @@ def assign_by_hierarchy():
             "message": "No consumers found matching the selected hierarchy criteria"
         }), 404
 
+    # Ensure MeterReader row exists once
+    mr = MeterReader.query.filter_by(mr_id=str_mr_id).first()
+    if not mr:
+        try:
+            user = User.query.filter(
+                (User.username.ilike(str_mr_id)) | (User.email.ilike(str_mr_id))
+            ).first()
+            name = user.username if user else str_mr_id
+        except Exception:
+            name = str_mr_id
+        mr = MeterReader(mr_id=str_mr_id, mr_name=name, agency_id=1)
+        db.session.add(mr)
+        try:
+            db.session.flush()
+        except Exception:
+            db.session.rollback()
+
+    # Pre-fetch existing assignments for this MR in bulk
+    existing_assignments = MRAssignment.query.filter(
+        _build_mr_query_filter(str_mr_id)
+    ).all()
+    existing_map = {a.uid_no: a for a in existing_assignments}
+
     assigned_items = []
     for idx, c in enumerate(consumers, start=1):
-        _ensure_mr_and_consumer_exist(str_mr_id, c.uid_no)
-
-        existing = MRAssignment.query.filter(
-            _build_mr_query_filter(str_mr_id) & (MRAssignment.uid_no == c.uid_no)
-        ).first()
-
+        existing = existing_map.get(c.uid_no)
         if existing:
             existing.route_code = route_code
             existing.sequence_order = idx
@@ -566,7 +593,15 @@ def assign_by_hierarchy():
             db.session.add(assignment)
             assigned_items.append(assignment)
 
-    db.session.commit()
+    try:
+        db.session.commit()
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error committing assign_by_hierarchy: {e}")
+        return jsonify({
+            "success": False,
+            "message": f"Database error during bulk assignment: {str(e)}"
+        }), 500
 
     return jsonify({
         "success": True,
