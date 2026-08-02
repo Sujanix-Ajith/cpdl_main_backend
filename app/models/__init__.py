@@ -1,0 +1,20 @@
+# Models package
+from app.models.user import User, UserRole
+from app.models.meter_reader import MeterReader
+from app.models.consumer import ConsumerMaster
+from app.models.meter_reading import MeterReading
+from app.models.bill import BillHeader, BillDetail
+from app.models.electricity_bill import ElectricityBill
+from app.models.mr_assignment import MRAssignment
+
+__all__ = [
+    'User',
+    'UserRole',
+    'MeterReader',
+    'ConsumerMaster',
+    'MeterReading',
+    'BillHeader',
+    'BillDetail',
+    'ElectricityBill',
+    'MRAssignment',
+]

@@ -1,0 +1,6 @@
+{
+  "name": "Electricity Billing System API - Swagger UI",
+  "description": "Interactive OpenAPI 3.0 Swagger UI interface for Electricity Billing REST API with JWT Auth, Consumer Master, Meter Readings, PDF Invoice Generation, and Analytical Reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

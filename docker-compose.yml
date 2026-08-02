@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: electricity_postgres
+    restart: always
+    environment:
+      POSTGRES_DB: electricity_billing_db
+      POSTGRES_USER: billing_user
+      POSTGRES_PASSWORD: billing_password_2026
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U billing_user -d electricity_billing_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    container_name: electricity_flask_api
+    restart: always
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - DATABASE_URL=postgresql://billing_user:billing_password_2026@db:5432/electricity_billing_db
+      - SECRET_KEY=prod-super-secret-key-electricity-2026
+      - JWT_SECRET_KEY=prod-jwt-secret-key-electricity-2026
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - uploads_data:/app/uploads
+      - generated_bills_data:/app/generated_bills
+
+volumes:
+  postgres_data:
+  uploads_data:
+  generated_bills_data:

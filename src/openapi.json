@@ -1,0 +1,902 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Electricity Billing System API",
+    "description": "Comprehensive RESTful API for Electricity Billing, Consumer Management, Meter Readings, PDF Invoice Generation, and Analytical Reporting.",
+    "version": "1.0.0",
+    "contact": {
+      "name": "API Support",
+      "email": "support@electricitybilling.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "/api",
+      "description": "Primary API Gateway Server"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Enter your JWT token obtained from `/api/auth/login`"
+      }
+    },
+    "schemas": {
+      "LoginRequest": {
+        "type": "object",
+        "required": ["username", "password"],
+        "properties": {
+          "username": {
+            "type": "string",
+            "example": "admin"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "example": "Admin@123"
+          }
+        }
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": true },
+          "message": { "type": "string", "example": "Login successful" },
+          "access_token": { "type": "string", "example": "eyJhbGciOiJIUzI1NiIsIn..." },
+          "refresh_token": { "type": "string", "example": "eyJhbGciOiJIUzI1NiIsIn..." },
+          "user": {
+            "type": "object",
+            "properties": {
+              "user_id": { "type": "integer", "example": 1 },
+              "username": { "type": "string", "example": "admin" },
+              "role": { "type": "string", "example": "ADMIN" },
+              "email": { "type": "string", "example": "admin@electricity.gov.in" }
+            }
+          }
+        }
+      },
+      "Consumer": {
+        "type": "object",
+        "required": ["consumer_no", "consumer_name", "meter_no"],
+        "properties": {
+          "uid_no": { "type": "string", "example": "3000027001", "description": "Unique Consumer Identifier UID" },
+          "consumer_no": { "type": "string", "example": "3000027001" },
+          "consumer_name": { "type": "string", "example": "Rahul Sharma" },
+          "house_no": { "type": "string", "example": "H.No 102" },
+          "address": { "type": "string", "example": "House 102, Sector 15, Faridabad, Haryana" },
+          "meter_no": { "type": "string", "example": "MTR-889901" },
+          "bill_cycle": { "type": "string", "example": "C7", "description": "Billing Cycle Code (e.g. C7, C8, C9)" },
+          "agency": { "type": "string", "example": "Sujanix", "description": "Executing Agency (Sujanix / Fusion)" },
+          "division": { "type": "string", "example": "1", "description": "Electricity Division" },
+          "subdivision": { "type": "string", "example": "4", "description": "Subdivision Code" },
+          "group_code": { "type": "string", "example": "Group-6", "description": "Group Designation" },
+          "group_ledger": { "type": "string", "example": "G6-PL", "description": "Group Ledger Designation" },
+          "ledger": { "type": "string", "example": "PL", "description": "Ledger Code (PL, 15 PL, 47 PL)" },
+          "sector": { "type": "string", "example": "Sector-15" },
+          "tariff_category": {
+            "type": "string",
+            "enum": [
+              "LTDS-I", "LTDS-II", "LTDS-III",
+              "NDS-I", "NDS-II", "NDS-III", "NDS-IV", "NDS-V",
+              "HT", "EHT", "EV", "AGRICULTURE", "PUBLIC_UTILITY", "STREET_LIGHT"
+            ],
+            "default": "LTDS-II",
+            "example": "LTDS-II"
+          },
+          "is_assigned": { "type": "boolean", "example": true, "description": "Meter Reader Assignment Status" },
+          "assigned_mr_id": { "type": "string", "example": "RAJINDER KAUR BD", "description": "Assigned Meter Reader Name/ID" },
+          "assigned_mr_name": { "type": "string", "example": "RAJINDER KAUR BD (Sujanix)" },
+          "billing_status": { "type": "string", "enum": ["PENDING", "COMPLETED"], "example": "PENDING" },
+          "meter_readings": {
+            "type": "array",
+            "description": "List of historical and current meter readings mapped to this consumer",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reading_id": { "type": "integer", "example": 1 },
+                "uid_no": { "type": "string", "example": "410PL100120S" },
+                "consumer_no": { "type": "string", "example": "3000027001" },
+                "mr_id": { "type": "string", "example": "RAJINDER KAUR BD" },
+                "createdatstamp": { "type": "string", "example": "2026-07-23 16:55:13" },
+                "reading_date": { "type": "string", "example": "2026-07-31 12:15:40" },
+                "prev_date": { "type": "string", "nullable": true, "example": null },
+                "kwh_reading": { "type": "number", "example": 56651.0 },
+                "kvah_reading": { "type": "number", "nullable": true, "example": null },
+                "kva_reading": { "type": "number", "nullable": true, "example": null },
+                "kw_reading": { "type": "number", "nullable": true, "example": null },
+                "imp_reading": { "type": "number", "nullable": true, "example": null },
+                "exp_reading": { "type": "number", "nullable": true, "example": null },
+                "gen_reading": { "type": "number", "nullable": true, "example": null },
+                "prev_reading_kwh": { "type": "number", "example": 56450.0 }
+              }
+            }
+          },
+          "previous_reading": { "type": "number", "example": 12500.0 },
+          "energy_rate": { "type": "number", "example": 5.50 },
+          "fixed_charge": { "type": "number", "example": 100.0 },
+          "electricity_duty_percent": { "type": "number", "example": 5.0 },
+          "fppca_rate": { "type": "number", "example": 0.25 },
+          "mc_tax": { "type": "number", "example": 10.0 },
+          "arrears": { "type": "number", "example": 0.0 },
+          "interest": { "type": "number", "example": 0.0 },
+          "adjustment": { "type": "number", "example": 0.0 },
+          "prompt_payment_rebate": { "type": "number", "example": 20.0 },
+          "delayed_payment_surcharge": { "type": "number", "example": 50.0 },
+          "contracted_load_kw": { "type": "number", "example": 10.0 },
+          "recorded_load_kw": { "type": "number", "example": 0.0 },
+          "load_85_percent_kw": { "type": "number", "example": 8.5 },
+          "contract_demand_kva": { "type": "number", "example": 0.0 },
+          "has_solar": { "type": "boolean", "example": false },
+          "avg_power_factor": { "type": "number", "example": 0.95 },
+          "bp_no": { "type": "string", "example": "BP-10029381" },
+          "feeder_code": { "type": "string", "example": "FDR-SOUTH-01" },
+          "sub_division": { "type": "string", "example": "FARIDABAD-SUB-1" },
+          "book_group": { "type": "string", "example": "GRP-101" },
+          "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"], "default": "ACTIVE", "example": "ACTIVE" }
+        }
+      },
+      "MeterReadingRequest": {
+        "type": "object",
+        "required": ["consumer_no", "current_reading"],
+        "properties": {
+          "consumer_no": { "type": "string", "example": "3000027001" },
+          "current_reading": { "type": "number", "example": 12700.0 },
+          "reading_date": { "type": "string", "format": "date", "example": "2026-07-24" },
+          "notes": { "type": "string", "example": "Regular monthly spot reading" }
+        }
+      },
+      "BillGenerateRequest": {
+        "type": "object",
+        "required": ["consumer_no", "current_reading"],
+        "properties": {
+          "consumer_no": { "type": "string", "example": "3000027001" },
+          "current_reading": { "type": "number", "example": 12700.0 },
+          "billing_date": { "type": "string", "format": "date", "example": "2026-07-24" },
+          "due_date": { "type": "string", "format": "date", "example": "2026-08-08" }
+        }
+      },
+      "BillHeader": {
+        "type": "object",
+        "properties": {
+          "bill_number": { "type": "string", "example": "BILL-202607-0001" },
+          "consumer_no": { "type": "string", "example": "3000027001" },
+          "consumer_name": { "type": "string", "example": "Rahul Sharma" },
+          "tariff_category": { "type": "string", "example": "LTDS-II" },
+          "previous_reading": { "type": "number", "example": 12500.0 },
+          "current_reading": { "type": "number", "example": 12700.0 },
+          "units": { "type": "number", "example": 200.0 },
+          "net_bill_amount": { "type": "number", "example": 1302.5 },
+          "total_bill": { "type": "number", "example": 1302.5 },
+          "prompt_payment_amount": { "type": "number", "example": 1282.5 },
+          "delayed_payment_amount": { "type": "number", "example": 1352.5 },
+          "billing_date": { "type": "string", "example": "2026-07-24" },
+          "due_date": { "type": "string", "example": "2026-08-08" },
+          "pdf_url": { "type": "string", "example": "/api/billing/pdf/BILL-202607-0001" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "error": { "type": "string", "example": "ValidationError" },
+          "message": { "type": "string", "example": "Invalid input provided" },
+          "details": { "type": "object" }
+        }
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    { "name": "Authentication", "description": "Login, logout, token refresh, and user profile" },
+    { "name": "Consumer Master", "description": "Consumer records, bulk upload, search & pagination" },
+    { "name": "Meter Reading", "description": "Spot meter readings & consumption history" },
+    { "name": "Billing Engine", "description": "Electricity tariff calculations & PDF invoice generation" },
+    { "name": "Reports", "description": "Daily, monthly, and consumer summary analytical reports" }
+  ],
+  "paths": {
+    "/auth/login": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "User Login",
+        "description": "Authenticate user with username and password to obtain JWT access and refresh tokens.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/LoginRequest" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successfully authenticated",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/LoginResponse" }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid credentials",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "User Logout",
+        "description": "Revokes the active JWT access token by adding its JTI to the blocklist.",
+        "responses": {
+          "200": {
+            "description": "Successfully logged out",
+            "content": { "application/json": { "example": { "success": true, "message": "Successfully logged out" } } }
+          },
+          "401": { "description": "Unauthorized token missing or invalid" }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": ["Authentication"],
+        "summary": "Refresh Access Token",
+        "description": "Generate a new access token using a valid refresh token.",
+        "responses": {
+          "200": {
+            "description": "Token refreshed successfully",
+            "content": { "application/json": { "example": { "success": true, "access_token": "eyJhbGciOi..." } } }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": ["Authentication"],
+        "summary": "Get Current User Profile",
+        "description": "Returns current authenticated user details and role.",
+        "responses": {
+          "200": {
+            "description": "User profile details",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "user": { "user_id": 1, "username": "admin", "role": "ADMIN", "email": "admin@electricity.gov.in" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/consumer/master": {
+      "get": {
+        "tags": ["Consumer Master"],
+        "summary": "List & Search Consumer Master Records",
+        "description": "Retrieve paginated consumer master records filtered by search query, status, or tariff category.",
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 20 } },
+          { "name": "search", "in": "query", "schema": { "type": "string" }, "description": "Search by Consumer No, Name, Meter No, Address, or Tariff Category" },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] } },
+          { "name": "tariff_category", "in": "query", "schema": { "type": "string" }, "description": "Filter by tariff category (e.g. LTDS-I, LTDS-II, NDS-I, HT, etc.)" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated consumer master records",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "consumer_no": "3000027001",
+                      "consumer_name": "Rahul Sharma",
+                      "address": "House 102, Sector 15, Faridabad, Haryana",
+                      "meter_no": "MTR-889901",
+                      "tariff_category": "LTDS-II",
+                      "previous_reading": 12500.0,
+                      "energy_rate": 5.5,
+                      "fixed_charge": 100.0,
+                      "status": "ACTIVE"
+                    }
+                  ],
+                  "pagination": { "page": 1, "per_page": 20, "total_records": 1, "total_pages": 1 }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/consumer": {
+      "post": {
+        "tags": ["Consumer Master"],
+        "summary": "Create Single Consumer",
+        "description": "Create a new consumer master record (Admin/Supervisor role required).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/Consumer" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Consumer created successfully",
+            "content": { "application/json": { "example": { "success": true, "message": "Consumer created successfully" } } }
+          }
+        }
+      }
+    },
+    "/consumer/upload": {
+      "post": {
+        "tags": ["Consumer Master"],
+        "summary": "Bulk Upload Consumer Data (CSV / Excel)",
+        "description": "Upload CSV or Excel file containing consumer master records (Admin/Supervisor role required).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "CSV or XLSX file containing consumer master data"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "File processed successfully",
+            "content": {
+              "application/json": {
+                "example": { "success": true, "total_rows": 10, "imported": 10, "skipped": 0 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/consumer/{consumer_no}": {
+      "get": {
+        "tags": ["Consumer Master"],
+        "summary": "Get Consumer Details",
+        "parameters": [
+          { "name": "consumer_no", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Consumer details", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Consumer" } } } },
+          "404": { "description": "Consumer not found" }
+        }
+      },
+      "put": {
+        "tags": ["Consumer Master"],
+        "summary": "Update Consumer Details",
+        "parameters": [
+          { "name": "consumer_no", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Consumer" } } }
+        },
+        "responses": {
+          "200": { "description": "Consumer updated successfully" }
+        }
+      },
+      "delete": {
+        "tags": ["Consumer Master"],
+        "summary": "Delete Consumer (Admin only)",
+        "parameters": [
+          { "name": "consumer_no", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Consumer deleted successfully" }
+        }
+      }
+    },
+    "/meter-reading": {
+      "post": {
+        "tags": ["Meter Reading"],
+        "summary": "Record Spot Meter Reading",
+        "description": "Submit a meter reading for a consumer. Used by field agents and mobile devices.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MeterReadingRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Meter reading recorded successfully",
+            "content": { "application/json": { "example": { "success": true, "reading_id": 1, "consumer_no": "3000027001", "units": 200.0 } } }
+          }
+        }
+      }
+    },
+    "/meter-reading/{consumer_no}": {
+      "get": {
+        "tags": ["Meter Reading"],
+        "summary": "Get Consumer Reading History",
+        "parameters": [
+          { "name": "consumer_no", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "List of historical meter readings for consumer" }
+        }
+      }
+    },
+    "/billing/generate": {
+      "post": {
+        "tags": ["Billing Engine"],
+        "summary": "Generate Electricity Bill",
+        "description": "Calculates complete energy bill (Energy charge, Fixed charge, Duty, FPPCA, MC Tax, Arrears, Rebate/Surcharge) and generates PDF invoice.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BillGenerateRequest" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Bill generated successfully",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "Bill generated successfully",
+                  "bill_number": "BILL-202607-0001",
+                  "bill_header": { "$ref": "#/components/schemas/BillHeader" },
+                  "pdf_url": "/api/billing/pdf/BILL-202607-0001"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/billing/{bill_number}": {
+      "get": {
+        "tags": ["Billing Engine"],
+        "summary": "Get Bill Details by Bill Number",
+        "parameters": [
+          { "name": "bill_number", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Bill details and breakdown items" }
+        }
+      }
+    },
+    "/billing/consumer/{consumer_no}": {
+      "get": {
+        "tags": ["Billing Engine"],
+        "summary": "Get All Bills for Consumer",
+        "parameters": [
+          { "name": "consumer_no", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "List of bills generated for specified consumer" }
+        }
+      }
+    },
+    "/billing/pdf/{bill_number}": {
+      "get": {
+        "tags": ["Billing Engine"],
+        "summary": "Download Bill PDF Document",
+        "description": "Retrieves the PDF invoice for the specified bill number.",
+        "parameters": [
+          { "name": "bill_number", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF Document",
+            "content": { "application/pdf": { "schema": { "type": "string", "format": "binary" } } }
+          },
+          "404": { "description": "PDF file not found" }
+        }
+      }
+    },
+    "/billing/electricity-bill": {
+      "get": {
+        "tags": ["Billing"],
+        "summary": "Search & List Electricity Bills",
+        "parameters": [
+          { "name": "consumer_no", "in": "query", "schema": { "type": "string" }, "description": "Filter by Consumer Number" },
+          { "name": "bill_no", "in": "query", "schema": { "type": "string" }, "description": "Filter by Bill Number" },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "Paginated electricity bill records" }
+        }
+      },
+      "post": {
+        "tags": ["Billing"],
+        "summary": "Create Electricity Bill Record",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "utility_name": { "type": "string" },
+                  "consumer_name": { "type": "string" },
+                  "consumer_no": { "type": "string" },
+                  "bill_no": { "type": "string" },
+                  "tariff_category": { "type": "string" },
+                  "prev_reading_kwh": { "type": "number" },
+                  "curr_reading_kwh": { "type": "number" },
+                  "units_import_kwh": { "type": "number" },
+                  "total_charges": { "type": "number" },
+                  "net_payable": { "type": "number" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Electricity bill created successfully" }
+        }
+      }
+    },
+    "/billing/electricity-bill/{id}": {
+      "get": {
+        "tags": ["Billing"],
+        "summary": "Get Electricity Bill by ID",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Electricity bill record detail" },
+          "404": { "description": "Bill not found" }
+        }
+      }
+    },
+    "/reports/daily": {
+      "get": {
+        "tags": ["Reports"],
+        "summary": "Get Daily Billing Report",
+        "parameters": [
+          { "name": "start_date", "in": "query", "schema": { "type": "string", "format": "date" }, "description": "Start date YYYY-MM-DD" },
+          { "name": "end_date", "in": "query", "schema": { "type": "string", "format": "date" }, "description": "End date YYYY-MM-DD" },
+          { "name": "tariff_category", "in": "query", "schema": { "type": "string" }, "description": "Filter by tariff category" }
+        ],
+        "responses": {
+          "200": { "description": "Daily billing summary aggregated by date" }
+        }
+      }
+    },
+    "/reports/monthly": {
+      "get": {
+        "tags": ["Reports"],
+        "summary": "Get Monthly Revenue Report",
+        "parameters": [
+          { "name": "year", "in": "query", "schema": { "type": "integer" }, "description": "Year (e.g. 2026)" },
+          { "name": "tariff_category", "in": "query", "schema": { "type": "string" }, "description": "Filter by tariff category" }
+        ],
+        "responses": {
+          "200": { "description": "Monthly revenue summary aggregated by YYYY-MM" }
+        }
+      }
+    },
+    "/reports/consumer": {
+      "get": {
+        "tags": ["Reports"],
+        "summary": "Get Consumer Billing History Report",
+        "parameters": [
+          { "name": "consumer_no", "in": "query", "schema": { "type": "string" } },
+          { "name": "tariff_category", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Consumer activity and billing summary" }
+        }
+      }
+    },
+    "/billing/calculator": {
+      "post": {
+        "tags": ["Billing & Invoicing"],
+        "summary": "CPDL FY 2026-27 Tariff Detailed Line Item Calculator",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rate_category": { "type": "string", "example": "LTDS-II" },
+                  "from_date": { "type": "string", "example": "26-05-2026" },
+                  "to_date": { "type": "string", "example": "25-06-2026" },
+                  "billing_days": { "type": "integer", "example": 31 },
+                  "total_consumption": { "type": "number", "example": 1684 },
+                  "contracted_load_kw": { "type": "number", "example": 13 },
+                  "recorded_load_kw": { "type": "number", "example": 11.12 },
+                  "fppa_percent": { "type": "number", "example": -5.77 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Detailed line-item tariff calculation result matching CPDL tariff regulation" }
+        }
+      }
+    },
+    "/mr-assignment": {
+      "get": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "List / Search MR Consumer Assignments",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "mr_id", "in": "query", "schema": { "type": "integer" }, "description": "Filter by Meter Reader User ID" },
+          { "name": "consumer_no", "in": "query", "schema": { "type": "string" }, "description": "Filter by Consumer Number" },
+          { "name": "status", "in": "query", "schema": { "type": "string" }, "description": "Filter by status (ACTIVE / INACTIVE)" },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "List of MR consumer mapping assignments" }
+        }
+      },
+      "post": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "Assign Consumer to Meter Reader",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["mr_id", "consumer_no"],
+                "properties": {
+                  "mr_id": { "type": "integer", "example": 3, "description": "Meter Reader User ID" },
+                  "consumer_no": { "type": "string", "example": "3000027001", "description": "Consumer Master Number" },
+                  "route_code": { "type": "string", "example": "ROUTE-SOUTH-01" },
+                  "sequence_order": { "type": "integer", "example": 1 },
+                  "status": { "type": "string", "example": "ACTIVE" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Consumer mapped to Meter Reader successfully" }
+        }
+      }
+    },
+    "/mr-assignment/bulk-assign": {
+      "post": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "Bulk Assign Multiple Consumers to Meter Reader",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["mr_id", "consumer_nos"],
+                "properties": {
+                  "mr_id": { "type": "integer", "example": 3 },
+                  "consumer_nos": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "example": ["3000027001", "3000027002", "3000027003"]
+                  },
+                  "route_code": { "type": "string", "example": "ROUTE-SOUTH-01" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Multiple consumers assigned successfully" }
+        }
+      }
+    },
+    "/mr-assignment/mr/{mr_id}": {
+      "get": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "Get All Assigned Consumers for a Meter Reader",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "mr_id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Assigned consumers for specified Meter Reader" }
+        }
+      }
+    },
+    "/mr-assignment/consumer/{consumer_no}": {
+      "get": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "Get Assigned Meter Reader for a Consumer",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "consumer_no", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Meter Reader assigned to specified Consumer" }
+        }
+      }
+    },
+    "/mr-assignment/{id}": {
+      "put": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "Update Assignment Details",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mr_id": { "type": "integer" },
+                  "route_code": { "type": "string" },
+                  "sequence_order": { "type": "integer" },
+                  "status": { "type": "string" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Assignment updated" }
+        }
+      },
+      "delete": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "Delete / Unassign Consumer Assignment",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Assignment removed" }
+        }
+      }
+    },
+    "/admin/hierarchy-options": {
+      "get": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "Get Cascaded Hierarchy Options (Cycle ➔ Agency ➔ Division ➔ Subdivision ➔ Group ➔ Ledger)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "bill_cycle", "in": "query", "schema": { "type": "string" }, "description": "Billing Cycle (e.g. C7, C8, C9)" },
+          { "name": "agency", "in": "query", "schema": { "type": "string" }, "description": "Executing Agency (Sujanix / Fusion)" },
+          { "name": "division", "in": "query", "schema": { "type": "string" }, "description": "Division Code (1, 2)" },
+          { "name": "subdivision", "in": "query", "schema": { "type": "string" }, "description": "Subdivision Code (1, 2, 4)" },
+          { "name": "group_code", "in": "query", "schema": { "type": "string" }, "description": "Group Designation (Group-6, Group-1)" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Available cascade options for lower hierarchy levels",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "options": {
+                    "bill_cycles": ["C7", "C8", "C9"],
+                    "agencies": ["Sujanix", "Fusion"],
+                    "divisions": ["1", "2"],
+                    "subdivisions": ["1", "2", "4"],
+                    "groups": ["Group-6", "Group-1"],
+                    "ledgers": ["PL", "15 PL", "47 PL"]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/consumers-by-hierarchy": {
+      "get": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "Get Consumers Filtered by Selected Hierarchy (Cycle, Agency, Division, Subdivision, Group, Ledger)",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "bill_cycle", "in": "query", "schema": { "type": "string" }, "description": "Filter by Billing Cycle (e.g. C7)" },
+          { "name": "agency", "in": "query", "schema": { "type": "string" }, "description": "Filter by Agency (e.g. Sujanix)" },
+          { "name": "division", "in": "query", "schema": { "type": "string" }, "description": "Filter by Division" },
+          { "name": "subdivision", "in": "query", "schema": { "type": "string" }, "description": "Filter by Subdivision" },
+          { "name": "group_code", "in": "query", "schema": { "type": "string" }, "description": "Filter by Group Code" },
+          { "name": "ledger", "in": "query", "schema": { "type": "string" }, "description": "Filter by Ledger Code (e.g. PL)" }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of matching consumer records under selected hierarchy",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "count": 5,
+                  "consumers": [
+                    {
+                      "uid_no": "3000027001",
+                      "consumer_no": "3000027001",
+                      "consumer_name": "RAJINDER KAUR BD",
+                      "house_no": "H.No 12",
+                      "meter_no": "MTR-889901",
+                      "bill_cycle": "C7",
+                      "agency": "Sujanix",
+                      "division": "1",
+                      "subdivision": "4",
+                      "group_code": "Group-6",
+                      "ledger": "PL",
+                      "is_assigned": true,
+                      "assigned_mr_id": "RAJINDER KAUR BD",
+                      "billing_status": "PENDING"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/assign-by-hierarchy": {
+      "post": {
+        "tags": ["Meter Reader Assignments"],
+        "summary": "Assign Consumers under Filtered Hierarchy to Meter Reader",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["mr_id", "consumer_nos"],
+                "properties": {
+                  "mr_id": { "type": "string", "example": "RAJINDER KAUR BD", "description": "Meter Reader ID or Username" },
+                  "bill_cycle": { "type": "string", "example": "C7" },
+                  "agency": { "type": "string", "example": "Sujanix" },
+                  "division": { "type": "string", "example": "1" },
+                  "subdivision": { "type": "string", "example": "4" },
+                  "group_code": { "type": "string", "example": "Group-6" },
+                  "ledger": { "type": "string", "example": "PL" },
+                  "consumer_nos": {
+                    "type": "array",
+                    "items": { "type": "string" },
+                    "example": ["3000027001", "3000027002"]
+                  },
+                  "route_code": { "type": "string", "example": "ROUTE-01" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hierarchy consumers assigned to Meter Reader successfully",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "message": "Successfully assigned 2 consumers to RAJINDER KAUR BD",
+                  "assigned_count": 2
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
