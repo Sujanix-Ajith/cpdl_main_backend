@@ -1,6 +1,7 @@
 # Models package
 from app.models.user import User, UserRole
 from app.models.meter_reader import MeterReader
+from app.models.agency import Agency
 from app.models.consumer import ConsumerMaster
 from app.models.meter_reading import MeterReading
 from app.models.bill import BillHeader, BillDetail
@@ -11,6 +12,7 @@ __all__ = [
     'User',
     'UserRole',
     'MeterReader',
+    'Agency',
     'ConsumerMaster',
     'MeterReading',
     'BillHeader',

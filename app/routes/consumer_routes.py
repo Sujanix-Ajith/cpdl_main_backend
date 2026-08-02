@@ -26,11 +26,11 @@ def upload_consumer_master():
     return jsonify(result), 200
 
 @consumer_bp.route('/master', methods=['GET'])
-@jwt_required()
+@jwt_required(optional=True)
 def get_consumer_master():
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 20, type=int)
-    search = request.args.get('search', None, type=str)
+    search = request.args.get('search') or request.args.get('q') or request.args.get('query')
     status = request.args.get('status', None, type=str)
     tariff_category = request.args.get('tariff_category', None, type=str)
 
@@ -50,7 +50,7 @@ def create_consumer():
     return jsonify(result), 201
 
 @consumer_bp.route('/<consumer_no>', methods=['GET'])
-@jwt_required()
+@jwt_required(optional=True)
 def get_consumer(consumer_no):
     result = consumer_service.get_consumer_by_no(consumer_no)
     return jsonify(result), 200

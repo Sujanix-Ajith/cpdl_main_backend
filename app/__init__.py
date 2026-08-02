@@ -24,7 +24,7 @@ def create_app(config_name: str = 'development') -> Flask:
     db.init_app(app)
     jwt.init_app(app)
     ma.init_app(app)
-    cors.init_app(app, resources={r"/api/*": {"origins": "*"}})
+    cors.init_app(app, resources={r"/*": {"origins": "*"}})
 
     # Register Error Handlers
     register_error_handlers(app)
@@ -36,6 +36,7 @@ def create_app(config_name: str = 'development') -> Flask:
     from app.routes.billing_routes import billing_bp
     from app.routes.report_routes import report_bp
     from app.routes.mr_assignment_routes import mr_assignment_bp
+    from app.routes.meter_reader_routes import meter_reader_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(consumer_bp)
@@ -43,6 +44,7 @@ def create_app(config_name: str = 'development') -> Flask:
     app.register_blueprint(billing_bp)
     app.register_blueprint(report_bp)
     app.register_blueprint(mr_assignment_bp)
+    app.register_blueprint(meter_reader_bp)
 
     # Health check route
     @app.route('/api/health', methods=['GET'])

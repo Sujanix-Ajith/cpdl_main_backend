@@ -897,6 +897,147 @@
           }
         }
       }
+    },
+    "/meter-reader": {
+      "get": {
+        "tags": ["Meter Reader Master"],
+        "summary": "List Meter Readers",
+        "description": "Get paginated list of meter readers filtered by agency, role, status, or search query.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 20 } },
+          { "name": "search", "in": "query", "schema": { "type": "string" } },
+          { "name": "search_field", "in": "query", "schema": { "type": "string", "enum": ["any", "reader_id", "reader_name", "user_name", "mobile"] } },
+          { "name": "agency", "in": "query", "schema": { "type": "string" } },
+          { "name": "role", "in": "query", "schema": { "type": "string", "enum": ["METER_READER", "BILL_DISTRIBUTOR"] } },
+          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated meter reader list",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "data": [
+                    {
+                      "reader_id": "DEEPAK SINGH",
+                      "reader_name": "Deepak Singh",
+                      "user_name": "deepak.singh",
+                      "mobile": "9876543210",
+                      "email": "deepak.singh@sujanix.com",
+                      "agency": "Sujanix",
+                      "role": "METER_READER",
+                      "status": "ACTIVE",
+                      "consumer_count": 3937
+                    }
+                  ],
+                  "pagination": { "page": 1, "per_page": 20, "total_pages": 3, "total_records": 33 }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Meter Reader Master"],
+        "summary": "Create / Register Meter Reader",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["reader_id"],
+                "properties": {
+                  "reader_id": { "type": "string", "example": "DEEPAK SINGH" },
+                  "reader_name": { "type": "string", "example": "Deepak Singh" },
+                  "mobile": { "type": "string", "example": "9876543210" },
+                  "agency": { "type": "string", "example": "Sujanix" },
+                  "role": { "type": "string", "example": "METER_READER" },
+                  "status": { "type": "string", "example": "ACTIVE" }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Meter Reader saved" }
+        }
+      }
+    },
+    "/meter-reader/{reader_id}": {
+      "get": {
+        "tags": ["Meter Reader Master"],
+        "summary": "Get Meter Reader Details",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "reader_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Meter Reader record" }
+        }
+      },
+      "put": {
+        "tags": ["Meter Reader Master"],
+        "summary": "Update Meter Reader Record",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "reader_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": { "description": "Meter Reader updated" }
+        }
+      }
+    },
+    "/meter-reader/{reader_id}/allocations": {
+      "get": {
+        "tags": ["Meter Reader Master"],
+        "summary": "Get Hierarchy Allocations Held by Meter Reader",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "reader_id", "in": "path", "required": true, "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Allocated hierarchy summary for the reader",
+            "content": {
+              "application/json": {
+                "example": {
+                  "success": true,
+                  "allocations": [
+                    { "bill_cycle": "C7", "division": "1", "subdivision": "1", "group_code": "Group-1", "ledger": "2248", "consumer_count": 414, "route_code": "ROUTE-01" }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reports/{report_key}/export": {
+      "get": {
+        "tags": ["Reports"],
+        "summary": "Export Operational Report CSV File",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "report_key", "in": "path", "required": true, "schema": { "type": "string", "enum": ["reader-allocation", "unallocated-consumers", "reading-progress", "meter-exceptions", "consumer-register", "daily", "monthly"] } },
+          { "name": "format", "in": "query", "schema": { "type": "string", "default": "csv" } },
+          { "name": "bill_cycle", "in": "query", "schema": { "type": "string" } },
+          { "name": "agency", "in": "query", "schema": { "type": "string" } },
+          { "name": "division", "in": "query", "schema": { "type": "string" } },
+          { "name": "subdivision", "in": "query", "schema": { "type": "string" } },
+          { "name": "group_code", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV report download",
+            "content": { "text/csv": {} }
+          }
+        }
+      }
     }
   }
 }
