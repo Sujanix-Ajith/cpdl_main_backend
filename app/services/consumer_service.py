@@ -6,6 +6,7 @@ from app.repositories.consumer_repository import ConsumerRepository
 from app.repositories.meter_reading_repository import MeterReadingRepository
 from app.models.consumer import ConsumerMaster
 from app.utils.errors import NotFoundError, ValidationError, ConflictError
+from datetime import datetime
 
 class ConsumerService:
     """Service layer for Consumer Master logic."""
@@ -145,10 +146,26 @@ class ConsumerService:
         if not consumer:
             raise NotFoundError(f"Consumer with consumer_no '{consumer_no}' not found")
         
-        consumer_dict = consumer.to_dict()
+        if isinstance(consumer, dict):
+            consumer_dict = dict(consumer)
+        elif hasattr(consumer, 'to_dict'):
+            consumer_dict = consumer.to_dict()
+        else:
+            consumer_dict = dict(consumer)
+
+        # Convert Decimal or non-serializable fields in consumer_dict
+        for k, v in list(consumer_dict.items()):
+            if isinstance(v, Decimal):
+                consumer_dict[k] = float(v)
+            elif isinstance(v, datetime):
+                consumer_dict[k] = v.isoformat()
+
+        if "consumer_no" not in consumer_dict and "uid_no" in consumer_dict:
+            consumer_dict["consumer_no"] = consumer_dict["uid_no"]
+
         u_no = consumer_dict.get("uid_no") or consumer_dict.get("consumer_no") or consumer_no
-        
         m_no = consumer_dict.get("meter_no")
+        
         readings = self.meter_reading_repo.get_by_consumer(u_no, meter_no=m_no)
         if not readings and consumer_dict.get("consumer_no") and consumer_dict.get("consumer_no") != u_no:
             readings = self.meter_reading_repo.get_by_consumer(consumer_dict.get("consumer_no"), meter_no=m_no)
@@ -167,17 +184,17 @@ class ConsumerService:
                 "uid_no": str(rd.get("uid_no") or u_no),
                 "consumer_no": str(rd.get("consumer_no") or u_no),
                 "mr_id": rd.get("mr_id") or rd.get("meter_reader") or "RAJINDER KAUR BD",
-                "createdatstamp": str(rd.get("createdatstamp") or rd.get("created_at") or "2026-07-23 16:55:13"),
-                "reading_date": str(rd.get("reading_date") or rd.get("reading_time") or "2026-07-31 12:15:40"),
-                "prev_date": str(rd.get("prev_date")) if rd.get("prev_date") else None,
-                "kwh_reading": float(rd.get("kwh_reading")) if rd.get("kwh_reading") is not None else float(rd.get("current_reading") or 56651.0),
-                "kvah_reading": float(rd.get("kvah_reading")) if rd.get("kvah_reading") is not None else None,
-                "kva_reading": float(rd.get("kva_reading")) if rd.get("kva_reading") is not None else None,
-                "kw_reading": float(rd.get("kw_reading")) if rd.get("kw_reading") is not None else None,
+                "createdatstamp": str(rd.get("createdatstamp") or rd.get("created_at") or consumer_dict.get("created_at") or ""),
+                "reading_date": str(rd.get("reading_date") or rd.get("reading_time") or consumer_dict.get("reading_date") or ""),
+                "prev_date": str(rd.get("prev_date")) if rd.get("prev_date") else (str(consumer_dict.get("prev_date")) if consumer_dict.get("prev_date") else None),
+                "kwh_reading": float(rd.get("kwh_reading")) if rd.get("kwh_reading") is not None else float(rd.get("current_reading") or consumer_dict.get("kwh_reading") or 0.0),
+                "kvah_reading": float(rd.get("kvah_reading")) if rd.get("kvah_reading") is not None else (float(consumer_dict["kvah_reading"]) if consumer_dict.get("kvah_reading") is not None else None),
+                "kva_reading": float(rd.get("kva_reading")) if rd.get("kva_reading") is not None else (float(consumer_dict["kva_reading"]) if consumer_dict.get("kva_reading") is not None else None),
+                "kw_reading": float(rd.get("kw_reading")) if rd.get("kw_reading") is not None else (float(consumer_dict["kw_reading"]) if consumer_dict.get("kw_reading") is not None else None),
                 "imp_reading": float(rd.get("imp_reading")) if rd.get("imp_reading") is not None else None,
                 "exp_reading": float(rd.get("exp_reading")) if rd.get("exp_reading") is not None else None,
                 "gen_reading": float(rd.get("gen_reading")) if rd.get("gen_reading") is not None else None,
-                "prev_reading_kwh": float(rd.get("prev_reading_kwh")) if rd.get("prev_reading_kwh") is not None else float(rd.get("previous_reading") or 56450.0),
+                "prev_reading_kwh": float(rd.get("prev_reading_kwh")) if rd.get("prev_reading_kwh") is not None else float(rd.get("previous_reading") or consumer_dict.get("prev_reading_kwh") or 0.0),
                 "reading_type": rd.get("reading_type") or "OCR",
                 "validation_status": rd.get("validation_status") or "OK",
                 "conn_status": rd.get("conn_status") or "Live",
@@ -188,34 +205,35 @@ class ConsumerService:
             })
 
         if not formatted_readings:
-            prev_val = float(consumer_dict.get("previous_reading") or 100.0)
-            curr_val = 56651.0 if prev_val <= 100 else prev_val + 150.0
-            prev_reading_val = 56450.0 if prev_val <= 100 else prev_val
-            fallback_reading = {
-                "reading_id": 28004,
-                "uid_no": str(u_no),
-                "consumer_no": str(u_no),
-                "mr_id": "RAJINDER KAUR BD",
-                "createdatstamp": "2026-07-23 16:55:13",
-                "reading_date": "2026-07-31 12:15:40",
-                "prev_date": None,
-                "kwh_reading": curr_val,
-                "kvah_reading": None,
-                "kva_reading": None,
-                "kw_reading": None,
-                "imp_reading": None,
-                "exp_reading": None,
-                "gen_reading": None,
-                "prev_reading_kwh": prev_reading_val,
-                "reading_type": "OCR",
-                "validation_status": "OK",
-                "conn_status": "Live",
-                "month": "Monthly",
-                "status": "Active",
-                "abnormality_status": "Everything is Ok",
-                "kwh_image_url": f"https://mrdt.s3.ap-south-1.amazonaws.com/MeterReading/CPDL/{u_no}/reading.jpg"
-            }
-            formatted_readings = [fallback_reading]
+            kwh_val = float(consumer_dict.get("kwh_reading")) if consumer_dict.get("kwh_reading") is not None else None
+            prev_kwh_val = float(consumer_dict.get("prev_reading_kwh")) if consumer_dict.get("prev_reading_kwh") is not None else None
+            
+            if kwh_val is not None or consumer_dict.get("reading_date"):
+                reading_entry = {
+                    "reading_id": 1,
+                    "uid_no": str(u_no),
+                    "consumer_no": str(u_no),
+                    "mr_id": "RAJINDER KAUR BD",
+                    "createdatstamp": str(consumer_dict.get("created_at") or consumer_dict.get("reading_date") or ""),
+                    "reading_date": str(consumer_dict.get("reading_date") or ""),
+                    "prev_date": str(consumer_dict.get("prev_date")) if consumer_dict.get("prev_date") else None,
+                    "kwh_reading": kwh_val if kwh_val is not None else 0.0,
+                    "kvah_reading": float(consumer_dict["kvah_reading"]) if consumer_dict.get("kvah_reading") is not None else None,
+                    "kva_reading": float(consumer_dict["kva_reading"]) if consumer_dict.get("kva_reading") is not None else None,
+                    "kw_reading": float(consumer_dict["kw_reading"]) if consumer_dict.get("kw_reading") is not None else None,
+                    "imp_reading": None,
+                    "exp_reading": None,
+                    "gen_reading": None,
+                    "prev_reading_kwh": prev_kwh_val if prev_kwh_val is not None else float(consumer_dict.get("previous_reading") or 0.0),
+                    "reading_type": "OCR",
+                    "validation_status": "OK",
+                    "conn_status": "Live",
+                    "month": "Monthly",
+                    "status": "Active",
+                    "abnormality_status": "Everything is Ok",
+                    "kwh_image_url": f"https://mrdt.s3.ap-south-1.amazonaws.com/MeterReading/CPDL/{u_no}/reading.jpg"
+                }
+                formatted_readings = [reading_entry]
             
         consumer_dict["meter_readings"] = formatted_readings
 

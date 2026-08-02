@@ -1,19 +1,43 @@
-from typing import Optional, List, Tuple
-from sqlalchemy import or_
+from typing import Optional, List, Tuple, Any, Dict
+from sqlalchemy import or_, text
 from app.extensions import db
 from app.models.consumer import ConsumerMaster
 
 class ConsumerRepository:
     """Repository for Consumer Master persistence."""
 
-    def get_by_consumer_no(self, consumer_no: str) -> Optional[ConsumerMaster]:
+    def get_by_consumer_no(self, consumer_no: str) -> Any:
         search_val = str(consumer_no).strip()
-        return ConsumerMaster.query.filter(
-            or_(
-                ConsumerMaster.uid_no == search_val,
-                ConsumerMaster.consumer_no == search_val
-            )
-        ).first()
+        clean_val = search_val.replace(" ", "").lower()
+
+        # Try raw SQL query first to capture all dynamic columns in the DB table
+        try:
+            sql = text("""
+                SELECT * FROM consumer 
+                WHERE LOWER(REPLACE(uid_no, ' ', '')) = :clean_val 
+                   OR LOWER(REPLACE(meter_no, ' ', '')) = :clean_val
+                LIMIT 1
+            """)
+            result = db.session.execute(sql, {"clean_val": clean_val}).fetchone()
+            if result:
+                return dict(result._mapping)
+        except Exception:
+            pass
+
+        # Fallback to ORM
+        try:
+            orm_c = ConsumerMaster.query.filter(
+                or_(
+                    ConsumerMaster.uid_no == search_val,
+                    ConsumerMaster.meter_no == search_val
+                )
+            ).first()
+            if orm_c:
+                return orm_c
+        except Exception:
+            pass
+
+        return None
 
     def get_by_meter_no(self, meter_no: str) -> Optional[ConsumerMaster]:
         return ConsumerMaster.query.filter_by(meter_no=str(meter_no)).first()
@@ -93,4 +117,3 @@ class ConsumerRepository:
     def delete(self, consumer: ConsumerMaster) -> None:
         db.session.delete(consumer)
         db.session.commit()
-    

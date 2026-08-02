@@ -44,6 +44,18 @@ class ConsumerMaster(db.Model):
     status = db.Column(db.String(20), nullable=True, default='ACTIVE')
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=True)
 
+    # Added direct meter reading & location fields on consumer table
+    sector = db.Column(db.String(100), nullable=True)
+    village_city = db.Column(db.String(100), nullable=True)
+    sanctioned_load = db.Column(db.Numeric(12, 3), nullable=True)
+    reading_date = db.Column(db.String(100), nullable=True)
+    prev_date = db.Column(db.String(100), nullable=True)
+    prev_reading_kwh = db.Column(db.Numeric(12, 2), nullable=True)
+    kwh_reading = db.Column(db.Numeric(12, 2), nullable=True)
+    kvah_reading = db.Column(db.Numeric(12, 2), nullable=True)
+    kva_reading = db.Column(db.Numeric(12, 2), nullable=True)
+    kw_reading = db.Column(db.Numeric(12, 2), nullable=True)
+
     def __init__(self, **kwargs):
         if 'consumer_no' in kwargs and 'uid_no' not in kwargs:
             kwargs['uid_no'] = str(kwargs.pop('consumer_no'))
@@ -103,6 +115,17 @@ class ConsumerMaster(db.Model):
             "contracted_load_kw": float(self.contracted_load_kw) if self.contracted_load_kw is not None else 10.0,
             "recorded_load_kw": float(self.recorded_load_kw) if self.recorded_load_kw is not None else 0.0,
             "load_85_percent_kw": float(self.load_85_percent_kw) if self.load_85_percent_kw is not None else 8.5,
+            "contract_demand_kva": float(self.contract_demand_kva) if getattr(self, 'contract_demand_kva', None) is not None else 0.0,
+            "sector": getattr(self, 'sector', None),
+            "village_city": getattr(self, 'village_city', None),
+            "sanctioned_load": float(self.sanctioned_load) if getattr(self, 'sanctioned_load', None) is not None else None,
+            "reading_date": str(self.reading_date) if getattr(self, 'reading_date', None) else None,
+            "prev_date": str(self.prev_date) if getattr(self, 'prev_date', None) else None,
+            "prev_reading_kwh": float(self.prev_reading_kwh) if getattr(self, 'prev_reading_kwh', None) is not None else None,
+            "kwh_reading": float(self.kwh_reading) if getattr(self, 'kwh_reading', None) is not None else None,
+            "kvah_reading": float(self.kvah_reading) if getattr(self, 'kvah_reading', None) is not None else None,
+            "kva_reading": float(self.kva_reading) if getattr(self, 'kva_reading', None) is not None else None,
+            "kw_reading": float(self.kw_reading) if getattr(self, 'kw_reading', None) is not None else None,
             "status": self.status or "ACTIVE",
             "created_at": self.created_at.isoformat() if self.created_at else None
         }

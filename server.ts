@@ -2,6 +2,7 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import jwt from "jsonwebtoken";
+import pg from "pg";
 import { createServer as createViteServer } from "vite";
 import { computeSpotBill, createSpotBillExcelWorkbook } from "./src/spot_bill_engine";
 import { generateAndSaveSamplePDFs, generateBillPDFBuffer, PDFBillData } from "./src/pdf_generator_node";
@@ -10,6 +11,59 @@ const app = express();
 const PORT = 3000;
 const JWT_SECRET = process.env.JWT_SECRET || "power_utility_jwt_secret_2026";
 const DATA_FILE = path.join(process.cwd(), "db_store.json");
+
+const { Pool } = pg;
+let pgPool: pg.Pool | null = null;
+const dbUrl = process.env.DATABASE_URL;
+
+if (dbUrl && (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://"))) {
+  try {
+    const isSsl = dbUrl.includes("sslmode=") || (!dbUrl.includes("localhost") && !dbUrl.includes("127.0.0.1"));
+    pgPool = new Pool({
+      connectionString: dbUrl,
+      ssl: isSsl ? { rejectUnauthorized: false } : false,
+    });
+    console.log("[DB] PostgreSQL pool initialized from DATABASE_URL");
+  } catch (err) {
+    console.error("[DB] Failed to initialize PostgreSQL pool:", err);
+    pgPool = null;
+  }
+} else if (dbUrl) {
+  console.log("[DB] DATABASE_URL is non-PostgreSQL, skipping pgPool initialization.");
+}
+
+async function queryDatabaseConsumer(cleanParam: string): Promise<ConsumerMaster | null> {
+  if (!pgPool) return null;
+  try {
+    let res = await pgPool.query(
+      `SELECT * FROM consumer_master 
+       WHERE LOWER(uid_no) = $1 
+          OR LOWER(consumer_no) = $1 
+          OR LOWER(meter_no) = $1 
+          OR LOWER(installation_number) = $1 
+       LIMIT 1`,
+      [cleanParam]
+    );
+    if (res.rows && res.rows.length > 0) {
+      return res.rows[0] as ConsumerMaster;
+    }
+    res = await pgPool.query(
+      `SELECT * FROM consumers 
+       WHERE LOWER(uid_no) = $1 
+          OR LOWER(consumer_no) = $1 
+          OR LOWER(meter_no) = $1 
+          OR LOWER(installation_number) = $1 
+       LIMIT 1`,
+      [cleanParam]
+    );
+    if (res.rows && res.rows.length > 0) {
+      return res.rows[0] as ConsumerMaster;
+    }
+  } catch (err: any) {
+    console.warn("[DB] Error querying consumer from PostgreSQL database:", err?.message || err);
+  }
+  return null;
+}
 
 app.use(express.json({ limit: "16mb" }));
 app.use(express.urlencoded({ extended: true, limit: "16mb" }));  
@@ -70,6 +124,15 @@ export interface ConsumerMaster {
   book_group?: string;
   status?: string;
   updated_at?: string;
+  reading_date?: string;
+  prev_date?: string;
+  kwh_reading?: number;
+  kvah_reading?: number;
+  kva_reading?: number;
+  kw_reading?: number;
+  prev_reading_kwh?: number;
+  sector?: string;
+  village_city?: string;
 }
 
 export interface MRConsumerMapping {
@@ -550,12 +613,67 @@ app.post("/auth/logout", handleLogout);
 // 2. CONSUMER MANAGEMENT ENDPOINTS
 // ---------------------------------------------------------
 
-const handleGetConsumers = (req: express.Request, res: express.Response) => {
-  const q = ((req.query.q as string) || "").toLowerCase();
-  const tariff = (req.query.tariff as string) || "";
+const handleGetConsumers = async (req: express.Request, res: express.Response) => {
+  const q = ((req.query.q as string) || (req.query.search as string) || "").toLowerCase();
+  const tariff = (req.query.tariff as string) || (req.query.tariff_category as string) || "";
   const status = (req.query.status as string) || "";
   const page = parseInt(req.query.page as string) || 1;
   const perPage = parseInt(req.query.per_page as string) || 20;
+
+  if (pgPool) {
+    try {
+      let queryStr = `SELECT * FROM consumer_master WHERE 1=1`;
+      let countStr = `SELECT COUNT(*) FROM consumer_master WHERE 1=1`;
+      const params: any[] = [];
+      let pIdx = 1;
+
+      if (q) {
+        queryStr += ` AND (LOWER(uid_no) LIKE $${pIdx} OR LOWER(consumer_no) LIKE $${pIdx} OR LOWER(consumer_name) LIKE $${pIdx} OR LOWER(meter_no) LIKE $${pIdx})`;
+        countStr += ` AND (LOWER(uid_no) LIKE $${pIdx} OR LOWER(consumer_no) LIKE $${pIdx} OR LOWER(consumer_name) LIKE $${pIdx} OR LOWER(meter_no) LIKE $${pIdx})`;
+        params.push(`%${q}%`);
+        pIdx++;
+      }
+      if (tariff) {
+        queryStr += ` AND (tariff_category = $${pIdx} OR category = $${pIdx})`;
+        countStr += ` AND (tariff_category = $${pIdx} OR category = $${pIdx})`;
+        params.push(tariff);
+        pIdx++;
+      }
+      if (status) {
+        queryStr += ` AND status = $${pIdx}`;
+        countStr += ` AND status = $${pIdx}`;
+        params.push(status);
+        pIdx++;
+      }
+
+      const totalRes = await pgPool.query(countStr, params);
+      const total = parseInt(totalRes.rows[0]?.count || "0", 10);
+
+      const offset = (page - 1) * perPage;
+      queryStr += ` ORDER BY created_at DESC LIMIT $${pIdx} OFFSET $${pIdx + 1}`;
+      const pageParams = [...params, perPage, offset];
+
+      const rowsRes = await pgPool.query(queryStr, pageParams);
+      if (rowsRes.rows && rowsRes.rows.length > 0) {
+        const items = rowsRes.rows.map((c: any) => ({
+          ...c,
+          uid_no: c.uid_no || c.consumer_no,
+          consumer_no: c.consumer_no || c.uid_no,
+        }));
+
+        return res.status(200).json({
+          success: true,
+          items,
+          total,
+          page,
+          pages: Math.ceil(total / perPage) || 1,
+          per_page: perPage,
+        });
+      }
+    } catch (err) {
+      console.warn("[DB] Error querying paginated consumers from PostgreSQL, falling back to local store:", err);
+    }
+  }
 
   let filtered = dbData.consumers.filter((c) => {
     let matchQ =
@@ -564,7 +682,7 @@ const handleGetConsumers = (req: express.Request, res: express.Response) => {
       (c.uid_no && c.uid_no.toLowerCase().includes(q)) ||
       (c.consumer_name && c.consumer_name.toLowerCase().includes(q)) ||
       (c.meter_no && c.meter_no.toLowerCase().includes(q));
-    let matchTariff = !tariff || c.tariff_category === tariff;
+    let matchTariff = !tariff || c.tariff_category === tariff || c.category === tariff;
     let matchStatus = !status || c.status === status;
     return matchQ && matchTariff && matchStatus;
   });
@@ -590,9 +708,22 @@ const handleGetConsumers = (req: express.Request, res: express.Response) => {
 app.get("/api/consumer/master", handleGetConsumers);
 app.get("/consumer/master", handleGetConsumers);
 
-const handleGetConsumerByNo = (req: express.Request, res: express.Response) => {
+const handleGetConsumerByNo = async (req: express.Request, res: express.Response) => {
   const { consumer_no } = req.params;
-  const consumer = dbData.consumers.find((c) => c.consumer_no === consumer_no || c.uid_no === consumer_no);
+  const cleanParam = String(consumer_no || "").trim().replace(/\s+/g, "").toLowerCase();
+
+  let consumer: ConsumerMaster | null = await queryDatabaseConsumer(cleanParam);
+
+  if (!consumer) {
+    consumer = dbData.consumers.find((c) => {
+      const cNo = String(c.consumer_no || "").trim().replace(/\s+/g, "").toLowerCase();
+      const uNo = String(c.uid_no || "").trim().replace(/\s+/g, "").toLowerCase();
+      const mNo = String(c.meter_no || "").trim().replace(/\s+/g, "").toLowerCase();
+      const instNo = String(c.installation_number || "").trim().replace(/\s+/g, "").toLowerCase();
+      return cNo === cleanParam || uNo === cleanParam || mNo === cleanParam || instNo === cleanParam;
+    }) || null;
+  }
+
   if (!consumer) {
     return res.status(404).json({ success: false, message: `Consumer not found: ${consumer_no}` });
   }
@@ -646,19 +777,19 @@ const handleGetConsumerByNo = (req: express.Request, res: express.Response) => {
       uid_no: uNo,
       consumer_no: cNo,
       mr_id: mapping?.mr_id || "RAJINDER KAUR BD",
-      createdatstamp: new Date().toISOString(),
-      reading_date: new Date().toISOString(),
-      prev_date: null,
-      kwh_reading: consumer.previous_reading || 12500,
-      kvah_reading: null,
-      kva_reading: null,
-      kw_reading: null,
+      createdatstamp: consumer.created_at || consumer.reading_date || new Date().toISOString(),
+      reading_date: consumer.reading_date || new Date().toISOString(),
+      prev_date: consumer.prev_date || null,
+      kwh_reading: consumer.kwh_reading !== undefined ? Number(consumer.kwh_reading) : (consumer.previous_reading || 0),
+      kvah_reading: consumer.kvah_reading !== undefined ? Number(consumer.kvah_reading) : null,
+      kva_reading: consumer.kva_reading !== undefined ? Number(consumer.kva_reading) : null,
+      kw_reading: consumer.kw_reading !== undefined ? Number(consumer.kw_reading) : null,
       imp_reading: null,
       exp_reading: null,
       gen_reading: null,
-      prev_reading_kwh: consumer.previous_reading ? Math.max(0, consumer.previous_reading - 200) : 12300,
+      prev_reading_kwh: consumer.prev_reading_kwh !== undefined ? Number(consumer.prev_reading_kwh) : (consumer.previous_reading || 0),
       notes: "Master store initial reading",
-      image_url: null,
+      image_url: `https://mrdt.s3.ap-south-1.amazonaws.com/MeterReading/CPDL/${uNo}/reading.jpg`,
     }
   ];
 
