@@ -37,6 +37,7 @@ def create_app(config_name: str = 'development') -> Flask:
     from app.routes.report_routes import report_bp
     from app.routes.mr_assignment_routes import mr_assignment_bp
     from app.routes.meter_reader_routes import meter_reader_bp
+    from app.routes.reading_master_routes import reading_master_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(consumer_bp)
@@ -45,6 +46,7 @@ def create_app(config_name: str = 'development') -> Flask:
     app.register_blueprint(report_bp)
     app.register_blueprint(mr_assignment_bp)
     app.register_blueprint(meter_reader_bp)
+    app.register_blueprint(reading_master_bp)
 
     # Health check route
     @app.route('/api/health', methods=['GET'])

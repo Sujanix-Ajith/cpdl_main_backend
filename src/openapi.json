@@ -185,6 +185,76 @@
           "message": { "type": "string", "example": "Invalid input provided" },
           "details": { "type": "object" }
         }
+      },
+      "ReadingMaster": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer", "example": 1 },
+          "createdatstamp": { "type": "string", "example": "2026-08-02 14:30:00" },
+          "uid_no": { "type": "string", "example": "3000027001" },
+          "installation_number": { "type": "string", "example": "INST-9901" },
+          "meter_no": { "type": "string", "example": "MTR-889901" },
+          "meter_code": { "type": "string", "example": "MTR01" },
+          "group": { "type": "string", "example": "Group-6" },
+          "groupledger": { "type": "string", "example": "G6-PL" },
+          "consumername": { "type": "string", "example": "Rahul Sharma" },
+          "mobile_no": { "type": "string", "example": "9876543210" },
+          "reading_date": { "type": "string", "example": "2026-08-02 14:30:00" },
+          "category": { "type": "string", "example": "LTDS-II" },
+          "bill_cycle": { "type": "string", "example": "C7" },
+          "kvah_flag": { "type": "string", "example": "N" },
+          "village_city": { "type": "string", "example": "Faridabad" },
+          "billflag": { "type": "string", "example": "N" },
+          "division": { "type": "string", "example": "1" },
+          "subdivision": { "type": "string", "example": "4" },
+          "sector": { "type": "string", "example": "Sector-15" },
+          "ledger": { "type": "string", "example": "PL" },
+          "houseno": { "type": "string", "example": "102" },
+          "lon": { "type": "string", "example": "77.3178" },
+          "lat": { "type": "string", "example": "28.4089" },
+          "geolocation": { "type": "string", "example": "28.4089,77.3178" },
+          "mr_name": { "type": "string", "example": "Rajinder Kaur" },
+          "mr_mobile_no": { "type": "string", "example": "9988776655" },
+          "mr_id": { "type": "string", "example": "MR-101" },
+          "agency": { "type": "string", "example": "Sujanix" },
+          "prev_meter_code": { "type": "string", "example": "MTR01" },
+          "prev_reading_kwh": { "type": "string", "example": "12500.00" },
+          "prev_date": { "type": "string", "example": "2026-07-01" },
+          "flagchange": { "type": "string", "example": "N" },
+          "provisionalflag": { "type": "string", "example": "N" },
+          "bigimage": { "type": "string", "example": "/uploads/meter_101.jpg" },
+          "kwh_scan_value": { "type": "string", "example": "12700.00" },
+          "kvah_reading": { "type": "string", "example": "0.00" },
+          "kvah_image": { "type": "string", "example": "" },
+          "kva_reading": { "type": "string", "example": "0.00" },
+          "kvah_imp_reading": { "type": "string", "example": "0.00" },
+          "kvah_exp_reading": { "type": "string", "example": "0.00" },
+          "kvah_gen_reading": { "type": "string", "example": "0.00" },
+          "kvah_imp_image": { "type": "string", "example": "" },
+          "kvah_exp_image": { "type": "string", "example": "" },
+          "kvah_gen_image": { "type": "string", "example": "" },
+          "kva_image": { "type": "string", "example": "" },
+          "kw_image": { "type": "string", "example": "" },
+          "kwh_image": { "type": "string", "example": "/uploads/meter_101.jpg" },
+          "kw_reading": { "type": "string", "example": "0.00" },
+          "kwh_reading": { "type": "string", "example": "12700.00" },
+          "reading_type": { "type": "string", "example": "REGULAR" },
+          "validationstatus": { "type": "string", "example": "VALIDATED" },
+          "connstatus": { "type": "string", "example": "CONNECTED" },
+          "month": { "type": "string", "example": "August 2026" },
+          "analysis_remark": { "type": "string", "example": "Normal reading" },
+          "status": { "type": "string", "example": "COMPLETED" },
+          "abnormality_status": { "type": "string", "example": "NORMAL" },
+          "solarflag": { "type": "string", "example": "NO" },
+          "prev_kwh_exp": { "type": "string", "example": "0.00" },
+          "impreading": { "type": "string", "example": "0.00" },
+          "expreading": { "type": "string", "example": "0.00" },
+          "genreading": { "type": "string", "example": "0.00" },
+          "impimage": { "type": "string", "example": "" },
+          "expimage": { "type": "string", "example": "" },
+          "genimage": { "type": "string", "example": "" },
+          "imported_at": { "type": "string", "format": "date-time", "example": "2026-08-02T14:30:00Z" }
+        }
       }
     }
   },
@@ -197,6 +267,7 @@
     { "name": "Authentication", "description": "Login, logout, token refresh, and user profile" },
     { "name": "Consumer Master", "description": "Consumer records, bulk upload, search & pagination" },
     { "name": "Meter Reading", "description": "Spot meter readings & consumption history" },
+    { "name": "Reading Master", "description": "Master table ingestion and retrieval for client app meter readings" },
     { "name": "Billing Engine", "description": "Electricity tariff calculations & PDF invoice generation" },
     { "name": "Reports", "description": "Daily, monthly, and consumer summary analytical reports" }
   ],
@@ -1036,6 +1107,93 @@
             "description": "CSV report download",
             "content": { "text/csv": {} }
           }
+        }
+      }
+    },
+    "/reading-master": {
+      "post": {
+        "tags": ["Reading Master"],
+        "summary": "Store Reading Master Records",
+        "description": "Store single or bulk reading master data submitted by client applications into the readingmaster table.",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  { "$ref": "#/components/schemas/ReadingMaster" },
+                  {
+                    "type": "array",
+                    "items": { "$ref": "#/components/schemas/ReadingMaster" }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "readings": {
+                        "type": "array",
+                        "items": { "$ref": "#/components/schemas/ReadingMaster" }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reading master record(s) stored successfully"
+          }
+        }
+      },
+      "get": {
+        "tags": ["Reading Master"],
+        "summary": "List Reading Master Records",
+        "description": "Filter and paginate stored reading master records from readingmaster table.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "uid_no", "in": "query", "schema": { "type": "string" }, "description": "Filter by consumer UID / Consumer No" },
+          { "name": "mr_id", "in": "query", "schema": { "type": "string" }, "description": "Filter by Meter Reader ID" },
+          { "name": "bill_cycle", "in": "query", "schema": { "type": "string" }, "description": "Filter by Bill Cycle" },
+          { "name": "division", "in": "query", "schema": { "type": "string" }, "description": "Filter by Division" },
+          { "name": "subdivision", "in": "query", "schema": { "type": "string" }, "description": "Filter by Subdivision" },
+          { "name": "group", "in": "query", "schema": { "type": "string" }, "description": "Filter by Group" },
+          { "name": "ledger", "in": "query", "schema": { "type": "string" }, "description": "Filter by Ledger" },
+          { "name": "status", "in": "query", "schema": { "type": "string" }, "description": "Filter by Status" },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "default": 1 } },
+          { "name": "per_page", "in": "query", "schema": { "type": "integer", "default": 100 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of reading master records"
+          }
+        }
+      }
+    },
+    "/reading-master/{record_id}": {
+      "get": {
+        "tags": ["Reading Master"],
+        "summary": "Get Reading Master Record by ID",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "record_id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Reading master detail" },
+          "404": { "description": "Record not found" }
+        }
+      },
+      "delete": {
+        "tags": ["Reading Master"],
+        "summary": "Delete Reading Master Record by ID",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "record_id", "in": "path", "required": true, "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Record deleted successfully" },
+          "404": { "description": "Record not found" }
         }
       }
     }
