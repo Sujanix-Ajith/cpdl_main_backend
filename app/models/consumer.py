@@ -64,6 +64,16 @@ class ConsumerMaster(db.Model):
     kva_reading = db.Column(db.String(100), nullable=True)
     kw_reading = db.Column(db.String(100), nullable=True)
 
+    # Added billing summary columns
+    contracted_load = db.Column(db.String(100), nullable=True)
+    days_billed = db.Column(db.String(100), nullable=True)
+    fixed_charges = db.Column(db.String(100), nullable=True)
+    consumption_charges = db.Column(db.String(100), nullable=True)
+    fppca = db.Column(db.String(100), nullable=True)
+    elect_duty = db.Column(db.String(100), nullable=True)
+    other_charges = db.Column(db.String(100), nullable=True)
+    total_bill = db.Column(db.String(100), nullable=True)
+
     def __init__(self, **kwargs):
         if 'consumer_no' in kwargs and 'uid_no' not in kwargs:
             kwargs['uid_no'] = str(kwargs.pop('consumer_no'))
@@ -134,6 +144,14 @@ class ConsumerMaster(db.Model):
             "kvah_reading": _safe_float(getattr(self, 'kvah_reading', None), None),
             "kva_reading": _safe_float(getattr(self, 'kva_reading', None), None),
             "kw_reading": _safe_float(getattr(self, 'kw_reading', None), None),
+            "contracted_load": _safe_float(getattr(self, 'contracted_load', None), None),
+            "days_billed": int(_safe_float(getattr(self, 'days_billed', None), 0)) if getattr(self, 'days_billed', None) is not None else None,
+            "fixed_charges": _safe_float(getattr(self, 'fixed_charges', None), None),
+            "consumption_charges": _safe_float(getattr(self, 'consumption_charges', None), None),
+            "fppca": _safe_float(getattr(self, 'fppca', None), None),
+            "elect_duty": _safe_float(getattr(self, 'elect_duty', None), None),
+            "other_charges": _safe_float(getattr(self, 'other_charges', None), None),
+            "total_bill": _safe_float(getattr(self, 'total_bill', None), None),
             "status": self.status or "ACTIVE",
             "created_at": self.created_at.isoformat() if self.created_at else None
         }

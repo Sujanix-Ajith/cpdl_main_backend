@@ -253,6 +253,15 @@
           "impimage": { "type": "string", "example": "" },
           "expimage": { "type": "string", "example": "" },
           "genimage": { "type": "string", "example": "" },
+          "contracted_load": { "type": "string", "example": "10.0" },
+          "days_billed": { "type": "string", "example": "30" },
+          "fixed_charges": { "type": "string", "example": "100.00" },
+          "consumption_charges": { "type": "string", "example": "1100.00" },
+          "fppca": { "type": "string", "example": "50.00" },
+          "mc_tax": { "type": "string", "example": "10.00" },
+          "elect_duty": { "type": "string", "example": "55.00" },
+          "other_charges": { "type": "string", "example": "0.00" },
+          "total_bill": { "type": "string", "example": "1315.00" },
           "imported_at": { "type": "string", "format": "date-time", "example": "2026-08-02T14:30:00Z" }
         }
       }

@@ -100,6 +100,54 @@ def _map_payload_to_reading_master(item):
     if not mr_mobile_no and mr_obj:
         mr_mobile_no = mr_obj.mobile_no
 
+    contracted_load = _get_val(item, 'contracted_load', 'contractedLoad', 'contracted_load_kw')
+    if not contracted_load and consumer_obj:
+        contracted_load = getattr(consumer_obj, 'contracted_load', None) or getattr(consumer_obj, 'contracted_load_kw', None)
+
+    days_billed = _get_val(item, 'days_billed', 'daysBilled', 'days')
+    if not days_billed and consumer_obj:
+        days_billed = getattr(consumer_obj, 'days_billed', None)
+
+    fixed_charges = _get_val(item, 'fixed_charges', 'fixedCharges', 'fixed_charge', 'fixedCharge')
+    if not fixed_charges and consumer_obj:
+        fixed_charges = getattr(consumer_obj, 'fixed_charges', None) or getattr(consumer_obj, 'fixed_charge', None)
+
+    consumption_charges = _get_val(item, 'consumption_charges', 'consumptionCharges')
+    if not consumption_charges and consumer_obj:
+        consumption_charges = getattr(consumer_obj, 'consumption_charges', None)
+
+    fppca = _get_val(item, 'fppca', 'fppca_rate', 'fppcaRate')
+    if not fppca and consumer_obj:
+        fppca = getattr(consumer_obj, 'fppca', None) or getattr(consumer_obj, 'fppca_rate', None)
+
+    mc_tax = _get_val(item, 'mc_tax', 'mcTax')
+    if not mc_tax and consumer_obj:
+        mc_tax = getattr(consumer_obj, 'mc_tax', None)
+
+    elect_duty = _get_val(item, 'elect_duty', 'electDuty', 'electricity_duty_percent', 'electricityDutyPercent')
+    if not elect_duty and consumer_obj:
+        elect_duty = getattr(consumer_obj, 'elect_duty', None) or getattr(consumer_obj, 'electricity_duty_percent', None)
+
+    other_charges = _get_val(item, 'other_charges', 'otherCharges')
+    if not other_charges and consumer_obj:
+        other_charges = getattr(consumer_obj, 'other_charges', None)
+
+    total_bill = _get_val(item, 'total_bill', 'totalBill', 'total')
+    if not total_bill and consumer_obj:
+        total_bill = getattr(consumer_obj, 'total_bill', None)
+
+    # Optionally update consumer_obj if fields are provided in item
+    if consumer_obj:
+        if contracted_load: consumer_obj.contracted_load = contracted_load
+        if days_billed: consumer_obj.days_billed = days_billed
+        if fixed_charges: consumer_obj.fixed_charges = fixed_charges
+        if consumption_charges: consumer_obj.consumption_charges = consumption_charges
+        if fppca: consumer_obj.fppca = fppca
+        if mc_tax: consumer_obj.mc_tax = mc_tax
+        if elect_duty: consumer_obj.elect_duty = elect_duty
+        if other_charges: consumer_obj.other_charges = other_charges
+        if total_bill: consumer_obj.total_bill = total_bill
+
     reading_record = ReadingMaster(
         createdatstamp=_get_val(item, 'createdatstamp', 'createdAtStamp', 'created_at_stamp', 'created_at', default=datetime.utcnow().isoformat()),
         uid_no=uid_no,
@@ -164,6 +212,15 @@ def _map_payload_to_reading_master(item):
         impimage=_get_val(item, 'impimage', 'impImage', 'imp_image'),
         expimage=_get_val(item, 'expimage', 'expImage', 'exp_image'),
         genimage=_get_val(item, 'genimage', 'genImage', 'gen_image'),
+        contracted_load=contracted_load,
+        days_billed=days_billed,
+        fixed_charges=fixed_charges,
+        consumption_charges=consumption_charges,
+        fppca=fppca,
+        mc_tax=mc_tax,
+        elect_duty=elect_duty,
+        other_charges=other_charges,
+        total_bill=total_bill,
         imported_at=datetime.utcnow()
     )
     return reading_record

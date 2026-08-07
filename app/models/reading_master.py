@@ -68,6 +68,15 @@ class ReadingMaster(db.Model):
     impimage = db.Column(db.Text, nullable=True)
     expimage = db.Column(db.Text, nullable=True)
     genimage = db.Column(db.Text, nullable=True)
+    contracted_load = db.Column(db.Text, nullable=True)
+    days_billed = db.Column(db.Text, nullable=True)
+    fixed_charges = db.Column(db.Text, nullable=True)
+    consumption_charges = db.Column(db.Text, nullable=True)
+    fppca = db.Column(db.Text, nullable=True)
+    mc_tax = db.Column(db.Text, nullable=True)
+    elect_duty = db.Column(db.Text, nullable=True)
+    other_charges = db.Column(db.Text, nullable=True)
+    total_bill = db.Column(db.Text, nullable=True)
     imported_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=True)
 
     def to_dict(self):
@@ -136,5 +145,14 @@ class ReadingMaster(db.Model):
             "impimage": self.impimage,
             "expimage": self.expimage,
             "genimage": self.genimage,
+            "contracted_load": self.contracted_load,
+            "days_billed": self.days_billed,
+            "fixed_charges": self.fixed_charges,
+            "consumption_charges": self.consumption_charges,
+            "fppca": self.fppca,
+            "mc_tax": self.mc_tax,
+            "elect_duty": self.elect_duty,
+            "other_charges": self.other_charges,
+            "total_bill": self.total_bill,
             "imported_at": self.imported_at.isoformat() if self.imported_at else None
         }
